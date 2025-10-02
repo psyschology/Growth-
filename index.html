@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Shivam's Growth Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-gradient: linear-gradient(135deg, #4F46E5, #818CF8);
+            --insta-color: #E1306C;
+            --linkedin-color: #0A66C2;
+            --success-color: #22C55E;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .brand-gradient {
+            background: var(--brand-gradient);
+        }
+        .progress-bar-container {
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            transition: width 1.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+        .calendar-day {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .calendar-day:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+        }
+        .task-done {
+            text-decoration: line-through;
+            opacity: 0.5;
+        }
+        
+        /* Modal Styles */
+        #task-modal-sheet {
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        #modal-content {
+            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(100%);
+        }
+        #task-modal-sheet.is-open #modal-content {
+            transform: translateY(0);
+        }
+
+        /* Custom scrollbar for modal */
+        #modal-tasks::-webkit-scrollbar { width: 6px; }
+        #modal-tasks::-webkit-scrollbar-track { background: #e2e8f0; }
+        #modal-tasks::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 10px; }
+        #modal-tasks::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased">
+
+    <div class="container mx-auto p-4 md:p-6 lg:p-8 max-w-7xl">
+        <!-- Header Dashboard -->
+        <header class="text-center mb-8 brand-gradient text-white p-6 rounded-2xl shadow-2xl shadow-indigo-200">
+            <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">Shivam's 90-Day Growth Engine</h1>
+            <p class="text-indigo-200 mt-2 text-sm md:text-base">Target: 0 to 10k Followers by Jan 1, 2026</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6 text-left">
+                <!-- 90-Day Challenge Progress -->
+                <div>
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span class="font-bold text-lg">Timeline Progress</span>
+                        <span id="progress-day-count" class="font-semibold text-indigo-100">Day 1 / 90</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div id="progress-bar-days" class="progress-bar h-2.5 bg-white rounded-full" style="width: 1%"></div>
+                    </div>
+                </div>
+                <!-- Follower Growth Progress -->
+                <div>
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span class="font-bold text-lg">Follower Goal</span>
+                        <span id="progress-follower-count" class="font-semibold text-indigo-100">0 / 10,000</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div id="progress-bar-followers" class="progress-bar h-2.5 bg-green-400 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Calendar Controls -->
+        <div id="calendar-controls" class="flex justify-between items-center mb-6 bg-white p-3 rounded-xl shadow-md">
+            <button id="prev-month" aria-label="Previous month" class="p-2 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+            </button>
+            <h2 id="current-month-year" class="text-xl font-bold text-gray-700"></h2>
+            <button id="next-month" aria-label="Next month" class="p-2 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+        </div>
+
+        <!-- Calendar -->
+        <div id="calendar-container" class="bg-white rounded-2xl shadow-md p-4">
+            <div class="grid grid-cols-7 text-center text-gray-500 font-semibold border-b pb-2 mb-2 text-xs md:text-sm">
+                <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+            </div>
+            <div id="calendar-body" class="grid grid-cols-7">
+                <!-- Calendar days generated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Daily Tasks -->
+    <div id="task-modal-sheet" class="fixed inset-0 bg-black bg-opacity-60 flex items-end justify-center z-50 opacity-0 pointer-events-none visibility-hidden" onclick="hideModal()">
+        <div id="modal-content" class="bg-gray-100 rounded-t-3xl w-full max-w-2xl shadow-2xl" onclick="event.stopPropagation()">
+            <div class="p-4 pt-3">
+                 <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto mb-3"></div>
+                 <div class="flex justify-between items-center px-2">
+                    <h3 id="modal-date" class="text-xl font-bold text-gray-800"></h3>
+                    <button id="close-modal" aria-label="Close" class="text-gray-400 hover:text-gray-600 text-3xl">&times;</button>
+                 </div>
+            </div>
+            <div id="modal-tasks" class="space-y-4 px-4 pb-6 max-h-[70vh] overflow-y-auto">
+                <!-- Tasks injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const calendarBody = document.getElementById('calendar-body');
+            const currentMonthYear = document.getElementById('current-month-year');
+            const prevMonthBtn = document.getElementById('prev-month');
+            const nextMonthBtn = document.getElementById('next-month');
+            const modalSheet = document.getElementById('task-modal-sheet');
+            const modalContent = document.getElementById('modal-content');
+            const modalDate = document.getElementById('modal-date');
+            const modalTasks = document.getElementById('modal-tasks');
+            const closeModalBtn = document.getElementById('close-modal');
+
+            const today = new Date('2025-10-03T00:00:00');
+            today.setHours(0, 0, 0, 0);
+            let currentDate = new Date(today);
+
+            const startDate = new Date(today);
+            const endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + 89);
+            
+            const progressDayCount = document.getElementById('progress-day-count');
+            const progressBarDays = document.getElementById('progress-bar-days');
+            
+            const contentPlan = {};
+
+            // --- Platform Icons (as SVGs) ---
+            const ICONS = {
+                instagram: `<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="url(#insta-gradient)"><defs><radialGradient id="insta-gradient" cx="0.3" cy="1" r="1"><stop offset="0" stop-color="#FFDC80"/><stop offset="0.1" stop-color="#FCAF45"/><stop offset="0.25" stop-color="#F77737"/><stop offset="0.5" stop-color="#F56040"/><stop offset="0.75" stop-color="#FD1D1D"/><stop offset="1" stop-color="#D6249F"/></radialGradient></defs><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.85s-.011 3.584-.069 4.85c-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07s-3.584-.012-4.85-.07c-3.252-.148-4.771-1.691-4.919-4.919-.058-1.265-.069-1.645-.069-4.85s.011-3.584.069-4.85c.149-3.225 1.664-4.771 4.919-4.919 1.266.058 1.644.07 4.85.07zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948s.014 3.667.072 4.947c.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072s3.667-.014 4.947-.072c4.358-.2 6.78-2.618 6.98-6.98.059-1.281.073-1.689.073-4.948s-.014-3.667-.072-4.947c-.2-4.358-2.618-6.78-6.98-6.98-1.281-.058-1.689-.072-4.948-.072zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.162 6.162 6.162 6.162-2.759 6.162-6.162-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4s1.791-4 4-4 4 1.79 4 4-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.441 1.441 1.441 1.441-.645 1.441-1.441-.645-1.44-1.441-1.44z"/></svg>`,
+                linkedin: `<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="#0A66C2"><path d="M22.23 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.46c.98 0 1.77-.77 1.77-1.73V1.73C24 .77 23.21 0 22.23 0zM7.12 20.45H3.56V9h3.56v11.45zM5.34 7.42c-1.14 0-2.06-.92-2.06-2.06s.92-2.06 2.06-2.06 2.06.92 2.06 2.06-.92 2.06-2.06 2.06zm15.11 13.03h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.44-2.14 2.94v5.67h-3.56V9h3.42v1.56h.05c.47-.89 1.63-1.82 3.37-1.82 3.6 0 4.27 2.37 4.27 5.46v6.25z"/></svg>`
+            };
+            
+            // --- Content Strategy ---
+            const LI_THEMES = [
+                "Foundational Growth Principles", "Audience & Market Analysis", "Content Strategy & SEO", "Lead Generation Funnels",
+                "Sales & Conversion Optimization", "Data Analytics & KPIs", "Scaling Operations", "Customer Retention",
+                "Advanced Marketing Automation", "Building a Growth Team", "Brand Storytelling & Positioning", "Partnerships & Affiliates",
+                "The Future of Growth"
+            ];
+            
+            function generatePlan() {
+                let currentPlanDate = new Date(startDate);
+                for (let i = 1; i <= 90; i++) {
+                    const dateString = currentPlanDate.toISOString().split('T')[0];
+                    const week = Math.floor((i - 1) / 7);
+                    const dayOfWeek = currentPlanDate.getDay();
+
+                    let pillar_ig = "Personal Journey";
+                    let pillar_li = "Expertise";
+
+                    // Default Daily Tasks
+                    let instaTask = {
+                        platform: 'Instagram',
+                        icon: ICONS.instagram,
+                        type: 'Reel',
+                        pillar: pillar_ig,
+                        title: `Day ${i}: Treadmill Truths`,
+                        description: `Show a raw clip from today's treadmill session. Overlay text with one key insight or feeling from the workout (e.g., "The first 5 minutes are the hardest lie your brain tells you"). Keep it short, authentic, and high-energy.`,
+                        engagement: 'Reply to the first 10 comments with a personalized video message. Search #weightlossjourney and leave 15 encouraging comments.'
+                    };
+                    
+                    let linkedinTask = {
+                        platform: 'LinkedIn',
+                        icon: ICONS.linkedin,
+                        type: 'Text + Image Post',
+                        pillar: pillar_li,
+                        title: 'Weekly Theme: ' + LI_THEMES[week],
+                        description: `Post a 3-5 sentence insight related to this week's theme. Example: "For '${LI_THEMES[week]}', the biggest mistake I see is...". Pair with a simple, bold graphic created in Canva. Ask a direct question to your audience.`,
+                        engagement: 'Search for 10 posts using keywords from this week\'s theme. Add value-driven comments that spark conversation.'
+                    };
+                    
+                    // Weekly Variations
+                    if (dayOfWeek === 1) { // Monday
+                        linkedinTask.type = 'Poll';
+                        linkedinTask.title = `Setting the Agenda: ${LI_THEMES[week]}`;
+                        linkedinTask.description = `Create a poll asking your audience what aspect of "${LI_THEMES[week]}" they struggle with most. E.g., for "Lead Gen", options could be: A) Finding leads B) Qualifying leads C) Nurturing leads. State you'll address the winner this week.`;
+                    } else if (dayOfWeek === 3) { // Wednesday
+                         instaTask.type = 'Carousel (3 Slides)';
+                         instaTask.title = `Non-Scale Victory Report`;
+                         instaTask.description = `Slide 1: Title "Small wins are the fuel". Slide 2: Photo of a healthier meal prep or fitting into an old shirt. Slide 3: Text "What's a non-scale victory you've had recently?". This builds community and shifts focus from just weight.`;
+                         pillar_ig = "Motivation";
+                    } else if (dayOfWeek === 5) { // Friday
+                        linkedinTask.type = 'Deep-Dive Carousel';
+                        linkedinTask.pillar = "Case Study";
+                        linkedinTask.title = `Deep Dive: A Client Win Using Principles from "${LI_THEMES[week]}"`;
+                        linkedinTask.description = `Design a 5-7 slide carousel breaking down a real-world problem, the strategy applied (related to the weekly theme), and the quantifiable result. This builds massive authority.`;
+                        instaTask.type = 'Reel - Progress POV';
+                        instaTask.title = `Same Workout, Different Week`;
+                        instaTask.description = `Show a split-screen or quick cuts between you doing the same exercise this week vs. a previous week. Highlight improvements in form, endurance, or confidence. Use an trending, upbeat audio track.`;
+                    } else if (dayOfWeek === 0) { // Sunday
+                        instaTask = { ...instaTask, type: 'Story Q&A', pillar: "Community", title: 'Strategy Session & AMA', description: `Use the question sticker: "My goal for next week is ___. What's yours?". Share your fitness plans and answer questions about your journey in subsequent stories.`, engagement: 'Feature and reply to the best responses.' };
+                        linkedinTask = { ...linkedinTask, type: 'Engagement Only', pillar: "Networking", title: 'Strategic Networking', description: `No post. Spend 45 minutes on focused engagement. Go to the profile of 5 people who engaged with your content this week and leave a thoughtful comment on their latest post. Send 5 new connection requests with personalized notes.`, engagement: '' };
+                    }
+                    
+                    instaTask.pillar = pillar_ig;
+                    linkedinTask.pillar = pillar_li;
+                    contentPlan[dateString] = [instaTask, linkedinTask];
+                    currentPlanDate.setDate(currentPlanDate.getDate() + 1);
+                }
+            }
+
+            function renderCalendar() {
+                calendarBody.innerHTML = '';
+                const month = currentDate.getMonth();
+                const year = currentDate.getFullYear();
+                
+                currentMonthYear.textContent = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+                const firstDayOfMonth = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+                for (let i = 0; i < firstDayOfMonth; i++) {
+                    calendarBody.innerHTML += `<div class="border-t border-r border-gray-100 p-1"></div>`;
+                }
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const cellDate = new Date(year, month, day);
+                    cellDate.setHours(0,0,0,0);
+                    const dateString = cellDate.toISOString().split('T')[0];
+                    let cellClass = 'border-t border-r border-gray-100 p-1.5 md:p-2 calendar-day flex flex-col relative text-xs md:text-sm';
+                    let dayNumberClass = 'font-bold w-6 h-6 flex items-center justify-center rounded-full';
+                    
+                    const isToday = cellDate.getTime() === today.getTime();
+                    const isInPlan = cellDate >= startDate && cellDate <= endDate;
+                    
+                    if (isToday) dayNumberClass += ' bg-indigo-600 text-white';
+                    if (isInPlan) cellClass += ' bg-white cursor-pointer';
+                    else cellClass += ' bg-gray-50 text-gray-400';
+
+                    let tasksHtml = '';
+                    if (isInPlan && contentPlan[dateString]) {
+                        tasksHtml = `
+                            <div class="mt-2 text-xs space-y-1 overflow-hidden flex-grow md:block hidden">
+                                <div class="flex items-center space-x-1.5 p-1 rounded-md" style="background-color: rgba(225, 48, 108, 0.1);">
+                                   <div style="color: var(--insta-color)">●</div> <span class="text-gray-700">${contentPlan[dateString][0].type}</span>
+                                </div>
+                                <div class="flex items-center space-x-1.5 p-1 rounded-md" style="background-color: rgba(10, 102, 194, 0.1);">
+                                    <div style="color: var(--linkedin-color)">●</div> <span class="text-gray-700">${contentPlan[dateString][1].type}</span>
+                                </div>
+                            </div>
+                            <div class="mt-2 space-y-1 flex-grow md:hidden flex justify-center items-center">
+                                <div class="w-2 h-2 rounded-full" style="background-color: var(--insta-color)"></div>
+                                <div class="w-2 h-2 rounded-full ml-1" style="background-color: var(--linkedin-color)"></div>
+                            </div>
+                        `;
+                    }
+                    
+                    calendarBody.innerHTML += `
+                        <div class="${cellClass}" data-date="${dateString}" role="button" tabindex="0" aria-label="View tasks for ${cellDate.toLocaleDateString()}">
+                            <span class="${dayNumberClass}">${day}</span>
+                            ${tasksHtml}
+                        </div>
+                    `;
+                }
+            }
+
+            function showModal(date) {
+                const dayData = contentPlan[date];
+                if (!dayData) return;
+                
+                const dayNumber = Math.floor((new Date(date+'T00:00:00') - startDate) / (1000 * 60 * 60 * 24)) + 1;
+                modalDate.textContent = `Day ${dayNumber} Plan`;
+
+                modalTasks.innerHTML = dayData.map(task => `
+                    <div class="bg-white rounded-xl p-4 shadow-sm task-item">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center space-x-3">
+                                ${task.icon}
+                                <div>
+                                    <h4 class="text-lg font-bold text-gray-800">${task.platform}</h4>
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-white px-2 py-0.5 rounded-full" style="background-color: ${task.platform === 'Instagram' ? 'var(--insta-color)' : 'var(--linkedin-color)'};">${task.type}</span>
+                                </div>
+                            </div>
+                            <label class="inline-flex items-center cursor-pointer">
+                              <input type="checkbox" value="" class="sr-only peer task-checkbox">
+                              <div class="relative w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-2 peer-focus:ring-green-300 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
+                            </label>
+                        </div>
+                        
+                        <div class="mt-2">
+                           <h5 class="font-bold text-gray-700">${task.title}</h5>
+                        </div>
+
+                        <div class="accordion-container mt-2">
+                            <button class="accordion-header flex justify-between items-center w-full text-left font-semibold text-gray-600">
+                               <span>Content Brief</span>
+                               <svg class="w-5 h-5 transition-transform transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div class="accordion-content">
+                                <p class="text-sm text-gray-600 pt-2 border-t mt-2">${task.description}</p>
+                            </div>
+                        </div>
+
+                         ${task.engagement ? `
+                         <div class="accordion-container mt-1">
+                            <button class="accordion-header flex justify-between items-center w-full text-left font-semibold text-gray-600">
+                               <span>Engagement Protocol</span>
+                               <svg class="w-5 h-5 transition-transform transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div class="accordion-content">
+                               <p class="text-sm text-gray-600 pt-2 border-t mt-2 italic">${task.engagement}</p>
+                            </div>
+                        </div>` : ''}
+                    </div>
+                `).join('');
+                
+                modalSheet.classList.remove('opacity-0', 'pointer-events-none', 'visibility-hidden');
+                modalSheet.classList.add('is-open');
+                
+                // Add event listeners for new elements
+                document.querySelectorAll('.task-checkbox').forEach(cb => cb.addEventListener('change', (e) => e.target.closest('.task-item').classList.toggle('task-done', e.target.checked)));
+                document.querySelectorAll('.accordion-header').forEach(header => {
+                    header.addEventListener('click', () => {
+                        const content = header.nextElementSibling;
+                        header.querySelector('svg').classList.toggle('rotate-180');
+                        if (content.style.maxHeight) {
+                            content.style.maxHeight = null;
+                        } else {
+                            content.style.maxHeight = content.scrollHeight + "px";
+                        } 
+                    });
+                });
+            }
+
+            window.hideModal = () => {
+                modalSheet.classList.add('opacity-0');
+                modalSheet.classList.remove('is-open');
+                setTimeout(() => {
+                    modalSheet.classList.add('pointer-events-none', 'visibility-hidden');
+                }, 300);
+            }
+
+            function updateDashboard() {
+                const dayNumber = Math.floor((today - startDate) / (1000 * 60 * 60 * 24)) + 1;
+                const progressPercent = Math.min(100, (dayNumber / 90) * 100);
+                
+                if(dayNumber > 0 && dayNumber <= 90) {
+                  progressDayCount.textContent = `Day ${dayNumber} / 90`;
+                  setTimeout(() => { progressBarDays.style.width = `${progressPercent}%`; }, 200);
+                } else if (dayNumber > 90) {
+                  progressDayCount.textContent = `Completed!`;
+                  setTimeout(() => { progressBarDays.style.width = `100%`; }, 200);
+                }
+            }
+
+            // Event Listeners
+            prevMonthBtn.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); renderCalendar(); });
+            nextMonthBtn.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() + 1); renderCalendar(); });
+            calendarBody.addEventListener('click', (e) => {
+                const dayCell = e.target.closest('.calendar-day');
+                if (dayCell && dayCell.dataset.date) {
+                    showModal(dayCell.dataset.date);
+                }
+            });
+            calendarBody.addEventListener('keydown', (e) => {
+                 const dayCell = e.target.closest('.calendar-day');
+                if (e.key === 'Enter' && dayCell && dayCell.dataset.date) {
+                   showModal(dayCell.dataset.date);
+                }
+            });
+            closeModalBtn.addEventListener('click', hideModal);
+            
+            // Initial Load
+            generatePlan();
+            renderCalendar();
+            updateDashboard();
+        });
+    </script>
+</body>
+</html>
